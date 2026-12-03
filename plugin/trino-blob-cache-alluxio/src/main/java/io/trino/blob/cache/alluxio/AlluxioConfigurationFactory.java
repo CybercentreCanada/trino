@@ -33,7 +33,6 @@ import java.util.concurrent.TimeUnit;
 
 import static alluxio.conf.PropertyKey.USER_CLIENT_CACHE_DIRS;
 import static alluxio.conf.PropertyKey.USER_CLIENT_CACHE_ENABLED;
-import static alluxio.conf.PropertyKey.USER_CLIENT_CACHE_FILTER_CLASS;
 import static alluxio.conf.PropertyKey.USER_CLIENT_CACHE_PAGE_SIZE;
 import static alluxio.conf.PropertyKey.USER_CLIENT_CACHE_SIZE;
 import static alluxio.conf.PropertyKey.USER_CLIENT_CACHE_TTL_ENABLED;
@@ -127,9 +126,6 @@ public class AlluxioConfigurationFactory
                     String value = entry.getValue().toString();
                     try {
                         PropertyKey propertyKey = PropertyKey.fromString(key);
-                        if (propertyKey.equals(USER_CLIENT_CACHE_FILTER_CLASS) && value.equals("io.trino.filesystem.alluxio.PatternBasedCacheFilter")) {
-                            value = PatternBasedCacheFilter.class.getName();
-                        }
                         alluxioProperties.set(propertyKey, value);
                         log.info("Set Alluxio property: %s = %s", key, value);
                     }
