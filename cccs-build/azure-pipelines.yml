@@ -5,7 +5,15 @@ trigger:
       - cccs-main
   paths:
     include:
-      - cccs-build
+      - cccs-build/**
+
+pr:
+  branches:
+    include:
+      - cccs-main
+  paths:
+    include:
+      - cccs-build/**
 
 variables:
   containerRegistry: uchimera

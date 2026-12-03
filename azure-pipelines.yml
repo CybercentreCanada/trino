@@ -3,6 +3,17 @@ trigger:
   branches:
     include:
       - cccs-main
+  paths:
+    exclude:
+      - cccs-build/**
+
+pr:
+  branches:
+    include:
+      - cccs-main
+  paths:
+    exclude:
+      - cccs-build/**
 
 variables:
   containerRegistry: uchimera
