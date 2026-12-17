@@ -226,7 +226,8 @@ public class OpaHttpClient
         Iterator<T> iterator = items.iterator();
         ConcurrentLinkedQueue<X> results = new ConcurrentLinkedQueue<>();
         SettableFuture<List<X>> resultFuture = SettableFuture.create();
-        AtomicInteger remainingWorkers = new AtomicInteger(Math.min(maxConcurrentRequests, items.size()));
+        int workerCount = Math.min(maxConcurrentRequests, items.size());
+        AtomicInteger remainingWorkers = new AtomicInteger(workerCount);
         AtomicBoolean failed = new AtomicBoolean();
 
         Object iteratorLock = new Object();
@@ -281,7 +282,7 @@ public class OpaHttpClient
 
         Worker worker = new Worker();
 
-        for (int i = 0; i < remainingWorkers.get(); i++) {
+        for (int i = 0; i < workerCount; i++) {
             worker.submitNext();
         }
 
