@@ -31,11 +31,11 @@ import io.trino.spi.function.SchemaFunctionName;
 import io.trino.spi.security.Identity;
 import io.trino.spi.security.SystemSecurityContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
-import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +60,6 @@ import static io.trino.plugin.opa.TestHelpers.createMockHttpClient;
 import static io.trino.plugin.opa.TestHelpers.createOpaAuthorizer;
 import static io.trino.testing.assertions.Assert.assertEqualsIgnoreOrder;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 final class TestOpaBatchAccessControlFiltering
 {
@@ -230,6 +229,7 @@ final class TestOpaBatchAccessControlFiltering
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 8, 300})
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void testParallelColumnFiltersWithImmediateResponses(int maxConcurrentRequests)
     {
         InstrumentedHttpClient httpClient = createMockHttpClient(OPA_SERVER_BATCH_URI, _ -> new MockResponse("{\"result\": [0]}", 200));
@@ -255,13 +255,11 @@ final class TestOpaBatchAccessControlFiltering
         }
         requestedColumns.put(new SchemaTableName("threat_feeds", "empty_table"), ImmutableSet.of());
 
-        Map<SchemaTableName, Set<String>> result = assertTimeoutPreemptively(
-                Duration.ofSeconds(5),
-                () -> opaHttpClient.parallelBatchFilterFromOpa(
-                        requestedColumns.buildOrThrow(),
-                        (_, _) -> null,
-                        OPA_SERVER_BATCH_URI,
-                        codecs.jsonCodec(OpaBatchQueryResult.class)));
+        Map<SchemaTableName, Set<String>> result = opaHttpClient.parallelBatchFilterFromOpa(
+                requestedColumns.buildOrThrow(),
+                (_, _) -> null,
+                OPA_SERVER_BATCH_URI,
+                codecs.jsonCodec(OpaBatchQueryResult.class));
         assertThat(result).isEqualTo(expectedColumns.buildOrThrow());
     }
 
