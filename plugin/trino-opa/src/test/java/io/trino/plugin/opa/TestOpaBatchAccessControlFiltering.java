@@ -17,15 +17,25 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.util.concurrent.FluentFuture;
+import io.airlift.json.JsonCodec;
+import io.airlift.json.JsonCodecFactory;
 import io.trino.plugin.opa.FunctionalHelpers.Pair;
 import io.trino.plugin.opa.HttpClientUtils.InstrumentedHttpClient;
 import io.trino.plugin.opa.HttpClientUtils.MockResponse;
+import io.trino.plugin.opa.schema.OpaBatchQueryResult;
+import io.trino.plugin.opa.schema.OpaQuery;
+import io.trino.plugin.opa.schema.OpaQueryInput;
 import io.trino.spi.connector.SchemaTableName;
 import io.trino.spi.function.SchemaFunctionName;
 import io.trino.spi.security.Identity;
 import io.trino.spi.security.SystemSecurityContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +45,8 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static com.google.common.collect.ImmutableSet.toImmutableSet;
+import static com.google.common.util.concurrent.Futures.immediateFuture;
+import static com.google.common.util.concurrent.MoreExecutors.directExecutor;
 import static io.trino.plugin.opa.RequestTestUtilities.assertStringRequestsEqual;
 import static io.trino.plugin.opa.RequestTestUtilities.buildValidatingRequestHandler;
 import static io.trino.plugin.opa.TestConstants.OK_RESPONSE;
@@ -213,6 +225,42 @@ final class TestOpaBatchAccessControlFiltering
                 new SchemaTableName("schema_one", "table_two"),
                 new SchemaTableName("schema_two", "table_one"),
                 ImmutableSet.of(expectedRequest));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 8, 300})
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void testParallelColumnFiltersWithImmediateResponses(int maxConcurrentRequests)
+    {
+        InstrumentedHttpClient httpClient = createMockHttpClient(OPA_SERVER_BATCH_URI, _ -> new MockResponse("{\"result\": [0]}", 200));
+        JsonCodecFactory codecs = new JsonCodecFactory();
+        OpaHttpClient opaHttpClient = new OpaHttpClient(
+                httpClient,
+                codecs.jsonCodec(OpaQuery.class),
+                directExecutor(),
+                batchFilteringOpaConfig().setMaxConcurrentRequests(maxConcurrentRequests))
+        {
+            @Override
+            public <T> FluentFuture<T> submitOpaRequest(OpaQueryInput input, URI uri, JsonCodec<T> deserializer)
+            {
+                return FluentFuture.from(immediateFuture(deserializer.fromJson("{\"result\": [0]}")));
+            }
+        };
+        ImmutableMap.Builder<SchemaTableName, Set<String>> requestedColumns = ImmutableMap.builder();
+        ImmutableMap.Builder<SchemaTableName, Set<String>> expectedColumns = ImmutableMap.builder();
+        for (int tableIndex = 0; tableIndex < 107; tableIndex++) {
+            SchemaTableName table = new SchemaTableName("threat_feeds", "table_" + tableIndex);
+            requestedColumns.put(table, ImmutableSet.of("ip", "address"));
+            expectedColumns.put(table, ImmutableSet.of("ip"));
+        }
+        requestedColumns.put(new SchemaTableName("threat_feeds", "empty_table"), ImmutableSet.of());
+
+        Map<SchemaTableName, Set<String>> result = opaHttpClient.parallelBatchFilterFromOpa(
+                requestedColumns.buildOrThrow(),
+                (_, _) -> null,
+                OPA_SERVER_BATCH_URI,
+                codecs.jsonCodec(OpaBatchQueryResult.class));
+        assertThat(result).isEqualTo(expectedColumns.buildOrThrow());
     }
 
     @Test

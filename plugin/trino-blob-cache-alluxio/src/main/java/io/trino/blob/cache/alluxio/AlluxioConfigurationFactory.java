@@ -78,7 +78,7 @@ public class AlluxioConfigurationFactory
             alluxioProperties.set(USER_CLIENT_CACHE_TTL_THRESHOLD_SECONDS, ttl.orElseThrow().roundTo(TimeUnit.SECONDS));
             alluxioProperties.set(USER_CLIENT_CACHE_TTL_ENABLED, true);
         }
-        loadFromSiteProperties(alluxioProperties);
+        loadFromSiteProperties(alluxioProperties, CONFIG_PATH);
         return new InstancedConfiguration(alluxioProperties);
     }
 
@@ -114,10 +114,11 @@ public class AlluxioConfigurationFactory
         return maxCacheSizes.build();
     }
 
-    private static void loadFromSiteProperties(AlluxioProperties alluxioProperties)
+    @VisibleForTesting
+    static void loadFromSiteProperties(AlluxioProperties alluxioProperties, Path configPath)
     {
-        if (Files.isRegularFile(CONFIG_PATH)) {
-            try (var reader = Files.newBufferedReader(CONFIG_PATH)) {
+        if (Files.isRegularFile(configPath)) {
+            try (var reader = Files.newBufferedReader(configPath)) {
                 Properties siteProps = new Properties();
                 siteProps.load(reader);
                 for (var entry : siteProps.entrySet()) {
