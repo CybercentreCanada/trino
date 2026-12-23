@@ -38,6 +38,7 @@ public class DremioSecurityProperties
     private static final String SCOPE = OAUTH2_PREFIX + "scope";
     private static final String TOKEN = OAUTH2_PREFIX + "token";
     private static final String TOKEN_REFRESH_ENABLED = OAUTH2_PREFIX + "token-refresh.enabled";
+    private static final String TOKEN_REFRESH_MAX_RETRIES = OAUTH2_PREFIX + "token-refresh.max-retries";
     private static final String HTTP_CLIENT_TYPE = OAUTH2_PREFIX + "http.client-type";
     private static final String SYSTEM_SESSION_CACHE_TIMEOUT = OAUTH2_PREFIX + "system.session-cache-timeout";
     private static final String EXTRA_PARAMS_PREFIX = OAUTH2_PREFIX + "extra-params.";
@@ -58,6 +59,7 @@ public class DremioSecurityProperties
         config.getIssuerUrl().ifPresent(uri -> builder.put(ISSUER_URL, uri.toString()));
         config.getTokenEndpoint().ifPresent(uri -> builder.put(TOKEN_ENDPOINT, uri.toString()));
         builder.put(TOKEN_REFRESH_ENABLED, String.valueOf(config.isTokenRefreshEnabled()));
+        builder.put(TOKEN_REFRESH_MAX_RETRIES, String.valueOf(config.getTokenRefreshMaxRetries()));
         builder.put(GRANT_TYPE, config.getGrantType());
         builder.put(CLIENT_AUTH, config.getClientAuthMethod());
         config.getClientId().ifPresent(value -> builder.put(CLIENT_ID, value));
