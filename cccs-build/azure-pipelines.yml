@@ -5,14 +5,22 @@ trigger:
       - cccs-main
   paths:
     include:
-      - cccs-build
+      - cccs-build/**
+
+pr:
+  branches:
+    include:
+      - cccs-main
+  paths:
+    include:
+      - cccs-build/**
 
 variables:
   containerRegistry: uchimera
   imageRepository: cccs/dev/trino-build
   buildTimestamp: $[format('{0:yyyyMMddHHmmss}', pipeline.startTime)]
   baseImageTag: 25-jdk-noble
-  trinoVersion: 482
+  trinoVersion: 484
   mavenVersion: 3.9.16
 
 pool:

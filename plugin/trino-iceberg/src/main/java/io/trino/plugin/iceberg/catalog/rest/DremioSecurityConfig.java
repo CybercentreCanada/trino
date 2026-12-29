@@ -18,6 +18,7 @@ import com.google.common.base.Splitter.MapSplitter;
 import io.airlift.configuration.Config;
 import io.airlift.configuration.ConfigDescription;
 import io.airlift.configuration.ConfigSecuritySensitive;
+import jakarta.validation.constraints.Min;
 
 import java.net.URI;
 import java.util.Map;
@@ -36,6 +37,7 @@ public class DremioSecurityConfig
     private Optional<String> scope = Optional.empty();                // rest.auth.oauth2.scope
     private Optional<String> token = Optional.empty();                // rest.auth.oauth2.token
     private boolean tokenRefreshEnabled = true;                       // rest.auth.oauth2.token-refresh.enabled
+    private int tokenRefreshMaxRetries = 3;                           // rest.auth.oauth2.token-refresh.max-retries
     private Optional<String> httpClientType = Optional.empty();       // rest.auth.oauth2.http.client-type
     private Optional<String> sessionCacheTimeout = Optional.empty();  // rest.auth.oauth2.system.session-cache-timeout
     private Map<String, String> extraParams = Map.of();               // rest.auth.oauth2.extra-params.*
@@ -158,6 +160,20 @@ public class DremioSecurityConfig
     public boolean isTokenRefreshEnabled()
     {
         return tokenRefreshEnabled;
+    }
+
+    @Min(0)
+    public int getTokenRefreshMaxRetries()
+    {
+        return tokenRefreshMaxRetries;
+    }
+
+    @Config("iceberg.rest-catalog.oauth2.token-refresh-max-retries")
+    @ConfigDescription("Maximum number of retries for transient OAuth2 token refresh failures before falling back to the initial grant")
+    public DremioSecurityConfig setTokenRefreshMaxRetries(int tokenRefreshMaxRetries)
+    {
+        this.tokenRefreshMaxRetries = tokenRefreshMaxRetries;
+        return this;
     }
 
     @Config("iceberg.rest-catalog.oauth2.http.client-type")

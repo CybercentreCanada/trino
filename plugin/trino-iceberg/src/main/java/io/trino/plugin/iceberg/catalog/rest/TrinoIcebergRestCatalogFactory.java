@@ -39,6 +39,7 @@ import org.apache.iceberg.rest.RESTUtil;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static java.util.Objects.requireNonNull;
@@ -57,6 +58,7 @@ public class TrinoIcebergRestCatalogFactory
     private final Security security;
     private final SessionType sessionType;
     private final boolean viewEndpointsEnabled;
+    private final boolean serverAssignedTableLocationEnabled;
     private final SecurityProperties securityProperties;
     private final IcebergRestCatalogPropertiesProvider catalogPropertiesProvider;
     private final boolean uniqueTableLocation;
@@ -64,6 +66,8 @@ public class TrinoIcebergRestCatalogFactory
     private final boolean caseInsensitiveNameMatching;
     private final Cache<Namespace, Namespace> remoteNamespaceMappingCache;
     private final Cache<TableIdentifier, TableIdentifier> remoteTableMappingCache;
+    private final Optional<Cache<NamespaceListingKey, List<TableIdentifier>>> namespaceTableListingCache;
+    private final Optional<Cache<NamespaceListingKey, List<TableIdentifier>>> namespaceViewListingCache;
 
     @GuardedBy("this")
     private RESTSessionCatalog icebergCatalog;
@@ -89,6 +93,7 @@ public class TrinoIcebergRestCatalogFactory
         this.security = restConfig.getSecurity();
         this.sessionType = restConfig.getSessionType();
         this.viewEndpointsEnabled = restConfig.isViewEndpointsEnabled();
+        this.serverAssignedTableLocationEnabled = restConfig.isServerAssignedTableLocationEnabled();
         this.securityProperties = requireNonNull(securityProperties, "securityProperties is null");
         this.catalogPropertiesProvider = requireNonNull(catalogPropertiesProvider, "catalogPropertiesProvider is null");
         requireNonNull(icebergConfig, "icebergConfig is null");
@@ -96,13 +101,34 @@ public class TrinoIcebergRestCatalogFactory
         this.typeManager = requireNonNull(typeManager, "typeManager is null");
         this.caseInsensitiveNameMatching = restConfig.isCaseInsensitiveNameMatching();
         this.remoteNamespaceMappingCache = EvictableCacheBuilder.newBuilder()
+                .maximumSize(restConfig.getCaseInsensitiveNameMatchingCacheMaximumSize())
                 .expireAfterWrite(restConfig.getCaseInsensitiveNameMatchingCacheTtl().toMillis(), MILLISECONDS)
                 .shareNothingWhenDisabled()
                 .build();
         this.remoteTableMappingCache = EvictableCacheBuilder.newBuilder()
+                .maximumSize(restConfig.getCaseInsensitiveNameMatchingCacheMaximumSize())
                 .expireAfterWrite(restConfig.getCaseInsensitiveNameMatchingCacheTtl().toMillis(), MILLISECONDS)
                 .shareNothingWhenDisabled()
                 .build();
+        if (caseInsensitiveNameMatching && restConfig.isCaseInsensitiveNameMatchingNamespaceCacheEnabled()) {
+            this.namespaceTableListingCache = Optional.of(EvictableCacheBuilder.newBuilder()
+                    .expireAfterWrite(restConfig.getCaseInsensitiveNameMatchingCacheTtl().toMillis(), MILLISECONDS)
+                    .maximumWeight(restConfig.getCaseInsensitiveNameMatchingNamespaceCacheMaxSize())
+                    // An entry weighs at least one, so listings for empty namespaces still count toward eviction.
+                    .<NamespaceListingKey, List<TableIdentifier>>weigher((_, identifiers) -> identifiers.size() + 1)
+                    .shareNothingWhenDisabled()
+                    .build());
+            this.namespaceViewListingCache = Optional.of(EvictableCacheBuilder.newBuilder()
+                    .expireAfterWrite(restConfig.getCaseInsensitiveNameMatchingCacheTtl().toMillis(), MILLISECONDS)
+                    .maximumWeight(restConfig.getCaseInsensitiveNameMatchingNamespaceCacheMaxSize())
+                    .<NamespaceListingKey, List<TableIdentifier>>weigher((_, identifiers) -> identifiers.size() + 1)
+                    .shareNothingWhenDisabled()
+                    .build());
+        }
+        else {
+            this.namespaceTableListingCache = Optional.empty();
+            this.namespaceViewListingCache = Optional.empty();
+        }
     }
 
     @Override
@@ -161,6 +187,9 @@ public class TrinoIcebergRestCatalogFactory
                 caseInsensitiveNameMatching,
                 remoteNamespaceMappingCache,
                 remoteTableMappingCache,
-                viewEndpointsEnabled);
+                namespaceTableListingCache,
+                namespaceViewListingCache,
+                viewEndpointsEnabled,
+                serverAssignedTableLocationEnabled);
     }
 }
