@@ -25,7 +25,7 @@ RUN \
     # Configure BoH AlmaLinux 9 BaseOS repo
     echo "[alma-9-baseos]" > /etc/yum.repos.d/alma-9-baseos.repo && \
     echo "name=AlmaLinux 9 BaseOS" >> /etc/yum.repos.d/alma-9-baseos.repo && \
-    echo "baseurl=https://bagofholding-u.cse-cst.gc.ca/repository/AlmaLinux9-BaseOS/" >> /etc/yum.repos.d/alma-9-baseos.repo && \
+    echo "baseurl=https://artifactory-u.cse-cst.gc.ca:8082/artifactory/AlmaLinux9-BaseOS/" >> /etc/yum.repos.d/alma-9-baseos.repo && \
     echo "enabled=1" >> /etc/yum.repos.d/alma-9-baseos.repo && \
     echo "gpgcheck=0" >> /etc/yum.repos.d/alma-9-baseos.repo && \
     rm -f /etc/yum.repos.d/ubi.repo /etc/yum.repos.d/redhat.repo && \
@@ -87,4 +87,4 @@ EXPOSE 8080
 USER trino:trino
 CMD ["/usr/lib/trino/bin/launcher", "run", "--etc-dir", "/etc/trino"]
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s \
-  CMD /usr/lib/trino/bin/health-check
+    CMD /usr/lib/trino/bin/health-check
