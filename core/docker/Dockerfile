@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+ARG VAULT_CA_CONTAINER=uchimera.azurecr.io/cccs/ap/vault-ca:master_87944_b0c8feaf
+FROM $VAULT_CA_CONTAINER AS vault_ca
+
 FROM ghcr.io/airlift/jvmkill:latest AS jvmkill
 
 # Download and extract JDK using a build platform to avoid tar extract issue while running in qemu
@@ -20,9 +23,12 @@ ARG JDK_DOWNLOAD_LINK
 ARG JDK_VERSION
 ENV JAVA_HOME="/usr/lib/jvm/${JDK_VERSION}"
 
+COPY --from=vault_ca /usr/local/share/ca-certificates/ /etc/pki/ca-trust/source/anchors/
+
 RUN \
     set -xeuo pipefail && \
-    # Configure BoH AlmaLinux 9 BaseOS repo
+    update-ca-trust extract && \
+    # Configure Artifactory AlmaLinux 9 BaseOS repo
     echo "[alma-9-baseos]" > /etc/yum.repos.d/alma-9-baseos.repo && \
     echo "name=AlmaLinux 9 BaseOS" >> /etc/yum.repos.d/alma-9-baseos.repo && \
     echo "baseurl=https://artifactory-u.cse-cst.gc.ca:8082/artifactory/AlmaLinux9-BaseOS/" >> /etc/yum.repos.d/alma-9-baseos.repo && \
